@@ -3,7 +3,7 @@
  * FILE: ulasan_simpan.php — Proses Simpan Ulasan
  * Dipanggil via form POST dari riwayat.php (modal ulasan)
  */
-require_once 'koneksi.php';
+require_once 'config/koneksi.php';
 requireLogin();
 
 $user_id = $_SESSION['user_id'];

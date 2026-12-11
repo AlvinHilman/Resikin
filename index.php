@@ -4,7 +4,7 @@
  * FILE: index.php — Halaman Login & Register
  * Resikin v2.0 — Entry point aplikasi
  */
-require_once 'koneksi.php';
+require_once 'config/koneksi.php';
 
 // Jika sudah login, langsung ke home
 if (isLoggedIn()) {
@@ -111,7 +111,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['aksi_register'])) {
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Resikin — Login & Daftar</title>
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧹</text></svg>">
-    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="assets/css/style.css">
     <style>
         /* Override body untuk halaman auth full-screen */
         body {
@@ -310,7 +310,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['aksi_register'])) {
         </div><!-- end auth-form-panel -->
     </div><!-- end auth-page -->
 
-    <script src="script.js"></script>
+    <script src="assets/js/script.js"></script>
 </body>
 
 </html>

@@ -111,6 +111,9 @@ try {
                         <button type="button" class="btn btn-save btn-ajax-save-status" data-id="<?= $row['id'] ?>" title="Simpan status">💾</button>
                     </div>
 
+                    <!-- Tombol Edit Detail Modal -->
+                    <button type="button" class="btn btn-ghost btn-sm btn-ajax-edit" data-id="<?= $row['id'] ?>" title="Edit detail pesanan">✏️</button>
+
                     <!-- Tombol Hapus AJAX -->
                     <button type="button" class="btn btn-danger btn-ajax-delete" data-id="<?= $row['id'] ?>" data-nama="<?= htmlspecialchars($row['nama_pelanggan']) ?>" title="Hapus pesanan">🗑️</button>
                 </div>

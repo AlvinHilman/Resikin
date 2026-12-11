@@ -3,7 +3,7 @@
  * FILE: profil.php — Halaman Profil & Edit Data User
  * Fitur: Update nama, no_hp, password (opsional), dan UPLOAD FOTO PROFIL (BARU)
  */
-require_once 'koneksi.php';
+require_once 'config/koneksi.php';
 requireLogin();
 
 $user_id     = $_SESSION['user_id'];
@@ -187,7 +187,7 @@ $total_ulasan = (int) $stmt_ul->fetchColumn();
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Profil Saya — Resikin</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>👤</text></svg>">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="assets/css/style.css">
   <style>
     /* Toggle visibility password baru */
     .pw-section { display:none; }
@@ -443,7 +443,7 @@ $total_ulasan = (int) $stmt_ul->fetchColumn();
 
 </div><!-- end main wrap -->
 
-<script src="script.js"></script>
+<script src="assets/js/script.js"></script>
 <script>
 // Toggle tampilan bagian ganti password
 function togglePasswordSection() {

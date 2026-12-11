@@ -4,7 +4,7 @@
  * Menampilkan semua pesanan milik user yang sedang login.
  * Fitur: Tombol "Lihat Invoice" & "Beri Ulasan" (jika status Selesai)
  */
-require_once 'koneksi.php';
+require_once 'config/koneksi.php';
 requireLogin(); // Hanya user yang sudah login
 
 $user_id     = $_SESSION['user_id'];
@@ -39,7 +39,7 @@ $total_b   = array_sum(array_map(fn($r) => $r['status_pesanan']==='Selesai' ? $r
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Riwayat Pesanan — Resikin</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧹</text></svg>">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="assets/css/style.css">
   <style>
     /* Modal Ulasan */
     .modal-overlay {
@@ -245,7 +245,7 @@ $total_b   = array_sum(array_map(fn($r) => $r['status_pesanan']==='Selesai' ? $r
   </div>
 </div>
 
-<script src="script.js"></script>
+<script src="assets/js/script.js"></script>
 <script>
 // ============================================================
 // Modal Ulasan

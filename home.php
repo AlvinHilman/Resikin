@@ -6,7 +6,7 @@
  * 2. Testimoni: DINAMIS dari database (tabel ulasan), bukan hardcode
  * 3. Riwayat alert dari redirect ulasan_simpan.php
  */
-require_once 'koneksi.php';
+require_once 'config/koneksi.php';
 requireLogin();
 
 $user_nama   = $_SESSION['user_nama']   ?? 'Pengguna';
@@ -52,7 +52,7 @@ if (!empty($_GET['alert']) && !empty($_GET['msg'])) {
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Resikin — Rumah Bersih, Hati Tenang</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧹</text></svg>">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="assets/css/style.css">
 </head>
 <body>
 
@@ -404,6 +404,6 @@ if (!empty($_GET['alert']) && !empty($_GET['msg'])) {
     </div>
   </footer>
 
-</div><script src="script.js"></script>
+</div><script src="assets/js/script.js"></script>
 </body>
 </html>

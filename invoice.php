@@ -4,7 +4,7 @@
  * Validasi: user hanya bisa melihat invoice pesanannya sendiri
  * Fitur: Desain rapi + tombol cetak (window.print())
  */
-require_once 'koneksi.php';
+require_once 'config/koneksi.php';
 requireLogin();
 
 $user_id   = $_SESSION['user_id'];
@@ -55,7 +55,7 @@ $no_invoice = 'INV-' . date('Y', strtotime($pesanan['created_at'])) . '-' . str_
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Invoice <?= $no_invoice ?> — Resikin</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧾</text></svg>">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="assets/css/style.css">
   <style>
     /* ============================================================
        STYLE KHUSUS INVOICE
@@ -386,6 +386,6 @@ $no_invoice = 'INV-' . date('Y', strtotime($pesanan['created_at'])) . '-' . str_
   </div><!-- end invoice-paper -->
 </div><!-- end invoice-page -->
 
-<script src="script.js"></script>
+<script src="assets/js/script.js"></script>
 </body>
 </html>

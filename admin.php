@@ -1,6 +1,6 @@
 <?php
 /**
- * FILE: admin.php — Dashboard Admin Resikin v5.0 (AJAX Live Search, Filter, & Quick Status)
+ * FILE: admin.php — Dashboard Admin Resikin v5.1 (Full Fase 1 AJAX CRUD)
  */
 require_once 'config/koneksi.php';
 requireAdmin();
@@ -120,6 +120,7 @@ function renderPagination($current_page, $total_pages, $total_items, $offset, $p
     .admin-tab-btn:hover:not(.active) { background:var(--gray-100); color:var(--gray-700); }
     .tab-content { display:none; }
     .tab-content.active { display:block; animation:pageFadeIn 0.3s ease; }
+
     /* Search & Filter bar */
     .search-bar-wrap { display: flex; align-items: center; gap: 10px; padding: 1rem 1.5rem; border-bottom: 1px solid var(--gray-100); flex-wrap: wrap; }
     .search-input-group { display: flex; align-items: center; background: var(--gray-50); border: 1.5px solid var(--gray-200); border-radius: var(--r-md); overflow: hidden; transition: border-color var(--transition); flex: 1; min-width: 220px; }
@@ -130,6 +131,7 @@ function renderPagination($current_page, $total_pages, $total_items, $offset, $p
     .filter-select:focus { border-color: var(--teal-400); background: #fff; }
     .search-reset { color: var(--rose-500); font-size: 0.82rem; font-weight: 600; background: none; border: none; cursor: pointer; padding: 6px 10px; border-radius: var(--r-sm); transition: background var(--transition); }
     .search-reset:hover { background: #fff1f2; }
+
     /* Pagination */
     .pagination-wrap { display: flex; align-items: center; justify-content: space-between; padding: 0.85rem 1.5rem; border-top: 1px solid var(--gray-100); flex-wrap: wrap; gap: 0.5rem; font-size: 0.8rem; color: var(--text-muted); }
     .pagination-links { display: flex; align-items: center; gap: 4px; }
@@ -137,6 +139,22 @@ function renderPagination($current_page, $total_pages, $total_items, $offset, $p
     .page-btn:hover { border-color: var(--teal-400); color: var(--teal-700); background: var(--teal-50); }
     .page-btn.active { background: linear-gradient(135deg, var(--teal-500), var(--teal-600)); border-color: transparent; color: #fff; box-shadow: 0 2px 8px rgba(20,184,166,0.3); }
     .page-btn.disabled { opacity: 0.4; pointer-events: none; }
+
+    /* Modal Custom CSS Resikin */
+    .modal-backdrop-custom { display:none; position:fixed; inset:0; background:rgba(15,23,42,0.55); backdrop-filter:blur(3px); z-index:9999; align-items:center; justify-content:center; padding:1rem; }
+    .modal-backdrop-custom.show { display:flex; animation:pageFadeIn 0.2s ease; }
+    .modal-card { background:#fff; width:100%; max-width:520px; border-radius:var(--r-lg); box-shadow:0 20px 35px rgba(0,0,0,0.18); overflow:hidden; border:1px solid var(--gray-100); }
+    .modal-card-header { display:flex; align-items:center; justify-content:space-between; padding:1.1rem 1.5rem; border-bottom:1px solid var(--gray-100); background:var(--gray-50); }
+    .modal-card-title { font-family:var(--font-display); font-weight:700; font-size:1.05rem; color:var(--gray-900); }
+    .modal-close-btn { background:none; border:none; font-size:1.1rem; color:var(--gray-400); cursor:pointer; padding:4px 8px; border-radius:var(--r-sm); }
+    .modal-close-btn:hover { background:var(--gray-200); color:var(--gray-800); }
+    .modal-card-body { padding:1.25rem 1.5rem; max-height:75vh; overflow-y:auto; display:flex; flex-direction:column; gap:0.85rem; }
+    .modal-form-group { display:flex; flex-direction:column; gap:4px; }
+    .modal-form-group label { font-size:0.8rem; font-weight:600; color:var(--gray-700); }
+    .modal-form-control { width:100%; padding:0.55rem 0.75rem; border:1.5px solid var(--gray-200); border-radius:var(--r-md); font-family:var(--font-body); font-size:0.86rem; color:var(--gray-800); outline:none; transition:border-color var(--transition); }
+    .modal-form-control:focus { border-color:var(--teal-500); }
+    .modal-grid-2 { display:grid; grid-template-columns:1fr 1fr; gap:0.75rem; }
+    .modal-card-footer { padding:0.95rem 1.5rem; border-top:1px solid var(--gray-100); display:flex; justify-content:flex-end; gap:8px; background:var(--gray-50); }
   </style>
 </head>
 <body>
@@ -183,7 +201,7 @@ function renderPagination($current_page, $total_pages, $total_items, $offset, $p
       <p style="color:var(--text-muted);font-size:0.88rem;margin-top:2px;">Selamat datang, <strong><?= htmlspecialchars($user_nama) ?></strong> · <?= date('l, d F Y') ?></p>
     </div>
 
-    <!-- Container Alert Dinamis (untuk notifikasi AJAX) -->
+    <!-- Container Alert Dinamis -->
     <div id="ajax-alert-container"></div>
 
     <!-- Statistik Global -->
@@ -204,7 +222,7 @@ function renderPagination($current_page, $total_pages, $total_items, $offset, $p
     </div>
 
     <!-- ============================================================
-         TAB 1: DATA PESANAN (FULL AJAX LIVE SEARCH, FILTER, PAGINATION)
+         TAB 1: DATA PESANAN (FULL AJAX CRUD, LIVE SEARCH, FILTER)
          ============================================================ -->
     <div class="tab-content <?= $tab==='pesanan'?'active':'' ?>" id="tab-pesanan">
       <div class="admin-table-wrap">
@@ -213,7 +231,7 @@ function renderPagination($current_page, $total_pages, $total_items, $offset, $p
             <div class="admin-table-title">📋 Daftar Pesanan</div>
             <div class="admin-table-sub" id="pesanan-subtitle"><?= $stat_total ?> pesanan terdaftar</div>
           </div>
-          <a href="pesan.php" class="btn btn-primary btn-sm">➕ Tambah Pesanan</a>
+          <button type="button" id="btn-open-tambah" class="btn btn-primary btn-sm">➕ Tambah Pesanan</button>
         </div>
 
         <!-- Search & Filter Status Bar -->
@@ -291,7 +309,7 @@ function renderPagination($current_page, $total_pages, $total_items, $offset, $p
     </div>
 
     <!-- ============================================================
-         TAB 3: DATA ULASAN
+         TAB 3: DATA ULASAN (DENGAN HAPUS ULASAN AJAX)
          ============================================================ -->
     <div class="tab-content <?= $tab==='ulasan'?'active':'' ?>" id="tab-ulasan">
       <div class="admin-table-wrap">
@@ -304,13 +322,13 @@ function renderPagination($current_page, $total_pages, $total_items, $offset, $p
         <div style="overflow-x:auto;">
           <table>
             <thead>
-              <tr><th>#</th><th>Pelanggan</th><th>Layanan</th><th>Rating</th><th>Komentar</th><th class="hide-mobile">Tanggal</th></tr>
+              <tr><th>#</th><th>Pelanggan</th><th>Layanan</th><th>Rating</th><th>Komentar</th><th class="hide-mobile">Tanggal</th><th>Aksi</th></tr>
             </thead>
             <tbody>
               <?php if (empty($ulasan_list)): ?>
-                <tr><td colspan="6"><div class="empty-state"><div class="empty-state-icon">⭐</div><div class="empty-state-text">Belum ada ulasan</div></div></td></tr>
+                <tr><td colspan="7"><div class="empty-state"><div class="empty-state-icon">⭐</div><div class="empty-state-text">Belum ada ulasan</div></div></td></tr>
               <?php else: $n = $offset_ulasan + 1; foreach ($ulasan_list as $ul): ?>
-                <tr>
+                <tr id="ulasan-row-<?= $ul['id'] ?>">
                   <td style="color:var(--text-light);font-weight:700;font-size:0.75rem;"><?= $n++ ?></td>
                   <td>
                     <div style="display:flex;align-items:center;gap:7px;">
@@ -327,6 +345,9 @@ function renderPagination($current_page, $total_pages, $total_items, $offset, $p
                   </td>
                   <td style="font-size:0.83rem;color:var(--gray-600);max-width:200px;"><?= $ul['komentar'] ? '"' . htmlspecialchars($ul['komentar']) . '"' : '<em style="color:var(--text-light);">—</em>' ?></td>
                   <td class="hide-mobile" style="font-size:0.8rem;color:var(--text-muted);white-space:nowrap;"><?= tglIndo($ul['created_at']) ?></td>
+                  <td>
+                    <button type="button" class="btn btn-danger btn-hapus-ulasan" data-id="<?= $ul['id'] ?>" title="Hapus ulasan">🗑️</button>
+                  </td>
                 </tr>
               <?php endforeach; endif; ?>
             </tbody>
@@ -337,6 +358,84 @@ function renderPagination($current_page, $total_pages, $total_items, $offset, $p
     </div>
 
   </main>
+</div>
+
+<!-- ============================================================
+     MODAL TAMBAH / EDIT PESANAN (AJAX)
+     ============================================================ -->
+<div class="modal-backdrop-custom" id="modal-pesanan">
+  <div class="modal-card">
+    <div class="modal-card-header">
+      <div class="modal-card-title" id="modal-pesanan-title">➕ Tambah Pesanan Baru</div>
+      <button type="button" class="modal-close-btn" id="btn-close-modal">✕</button>
+    </div>
+    <form id="form-pesanan-ajax">
+      <input type="hidden" name="aksi" id="form-pesanan-aksi" value="create">
+      <input type="hidden" name="id" id="form-pesanan-id" value="">
+
+      <div class="modal-card-body">
+        <div class="modal-grid-2">
+          <div class="modal-form-group">
+            <label>Nama Pelanggan *</label>
+            <input type="text" name="nama_pelanggan" id="input-nama" class="modal-form-control" placeholder="Contoh: Budi Santoso" required>
+          </div>
+          <div class="modal-form-group">
+            <label>No. HP / WhatsApp *</label>
+            <input type="text" name="no_hp" id="input-hp" class="modal-form-control" placeholder="08123456789" required>
+          </div>
+        </div>
+
+        <div class="modal-form-group">
+          <label>Alamat Lengkap *</label>
+          <textarea name="alamat" id="input-alamat" rows="2" class="modal-form-control" placeholder="Jl. Mawar No. 12, Surabaya" required></textarea>
+        </div>
+
+        <div class="modal-grid-2">
+          <div class="modal-form-group">
+            <label>Paket Layanan *</label>
+            <select name="jenis_layanan" id="input-layanan" class="modal-form-control" required>
+              <option value="">-- Pilih Paket --</option>
+              <option value="Paket Kamar / Kos" data-harga="150000">Paket Kamar / Kos (Rp 150.000)</option>
+              <option value="Paket Rumah Tipe 36" data-harga="250000">Paket Rumah Tipe 36 (Rp 250.000)</option>
+              <option value="Paket Rumah Tipe 45-60" data-harga="350000">Paket Rumah Tipe 45-60 (Rp 350.000)</option>
+              <option value="Paket Deep Cleaning" data-harga="750000">Paket Deep Cleaning (Rp 750.000)</option>
+              <option value="Cuci Sofa & Kasur" data-harga="200000">Cuci Sofa & Kasur (Rp 200.000)</option>
+            </select>
+          </div>
+          <div class="modal-form-group">
+            <label>Total Harga (Rp) *</label>
+            <input type="number" name="total_harga" id="input-harga" class="modal-form-control" min="1000" step="1000" placeholder="250000" required>
+          </div>
+        </div>
+
+        <div class="modal-grid-2">
+          <div class="modal-form-group">
+            <label>Tanggal Layanan *</label>
+            <input type="date" name="tanggal_pesan" id="input-tanggal" class="modal-form-control" value="<?= date('Y-m-d') ?>" required>
+          </div>
+          <div class="modal-form-group">
+            <label>Status Pesanan *</label>
+            <select name="status_pesanan" id="input-status" class="modal-form-control">
+              <option value="Menunggu">🕐 Menunggu</option>
+              <option value="Diproses">🔄 Diproses</option>
+              <option value="Selesai">✅ Selesai</option>
+              <option value="Dibatalkan">❌ Dibatalkan</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="modal-form-group">
+          <label>Catatan Tambahan (Opsional)</label>
+          <input type="text" name="catatan" id="input-catatan" class="modal-form-control" placeholder="Contoh: Fokus area dapur & kamar mandi">
+        </div>
+      </div>
+
+      <div class="modal-card-footer">
+        <button type="button" class="btn btn-ghost btn-sm" id="btn-cancel-modal">Batal</button>
+        <button type="submit" class="btn btn-primary btn-sm" id="btn-submit-pesanan">💾 Simpan Pesanan</button>
+      </div>
+    </form>
+  </div>
 </div>
 
 <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
@@ -396,14 +495,12 @@ $(document).ready(function() {
                     $('#pesanan-tbody').html(res.table);
                     $('#pesanan-pagination').html(res.pagination);
 
-                    // Update subtitle & badge
                     if (res.is_filtered) {
                         $('#pesanan-subtitle').html(`<strong>${res.total_filtered}</strong> pesanan ditemukan`);
                     } else {
                         $('#pesanan-subtitle').text(`${res.stats.total} pesanan terdaftar`);
                     }
 
-                    // Update statistik card atas secara real-time
                     $('#stat-total').text(res.stats.total);
                     $('#stat-tunggu').text(res.stats.tunggu);
                     $('#stat-selesai').text(res.stats.selesai);
@@ -420,47 +517,130 @@ $(document).ready(function() {
         });
     }
 
-    // Muat data pertama kali
     fetchPesanan(1);
 
-    // Live Search (debounce 350ms)
     $('#ajax-search-pesanan').on('keyup', function() {
         clearTimeout(searchTimer);
         searchTimer = setTimeout(() => fetchPesanan(1), 350);
     });
 
-    // Filter Status Dropdown
     $('#ajax-filter-status').on('change', function() {
         fetchPesanan(1);
     });
 
-    // Reset Filter
     $('#btn-reset-filter').on('click', function() {
         $('#ajax-search-pesanan').val('');
         $('#ajax-filter-status').val('');
         fetchPesanan(1);
     });
 
-    // Delegated Event: Pagination
     $(document).on('click', '.ajax-page-btn', function(e) {
         e.preventDefault();
         if ($(this).hasClass('disabled')) return;
-        const page = $(this).data('page');
-        fetchPesanan(page);
+        fetchPesanan($(this).data('page'));
     });
 
-    // Delegated Event: Quick Status Button (1 Klik Proses / Selesai)
-    $(document).on('click', '.btn-quick-status', function() {
+    // ============================================================
+    // MODAL TAMBAH & EDIT PESANAN (AJAX)
+    // ============================================================
+    function closeModalPesanan() {
+        $('#modal-pesanan').removeClass('show');
+    }
+
+    $('#btn-close-modal, #btn-cancel-modal').on('click', closeModalPesanan);
+    $('#modal-pesanan').on('click', function(e) {
+        if (e.target === this) closeModalPesanan();
+    });
+
+    // Isi otomatis harga default saat memilih paket
+    $('#input-layanan').on('change', function() {
+        const harga = $(this).find(':selected').data('harga');
+        if (harga) $('#input-harga').val(harga);
+    });
+
+    // Buka Modal Tambah
+    $('#btn-open-tambah').on('click', function() {
+        $('#form-pesanan-ajax')[0].reset();
+        $('#form-pesanan-aksi').val('create');
+        $('#form-pesanan-id').val('');
+        $('#modal-pesanan-title').text('➕ Tambah Pesanan Baru');
+        $('#btn-submit-pesanan').text('💾 Simpan Pesanan');
+        $('#modal-pesanan').addClass('show');
+    });
+
+    // Buka Modal Edit (ambil data detail via AJAX)
+    $(document).on('click', '.btn-ajax-edit', function() {
         const id = $(this).data('id');
-        const nextStatus = $(this).data('status');
-        updateStatusAjax(id, nextStatus);
+        $.ajax({
+            url: 'api/pesanan_crud.php',
+            type: 'GET',
+            dataType: 'json',
+            data: { aksi: 'get_detail', id: id },
+            success: function(res) {
+                if (res.success) {
+                    const d = res.data;
+                    $('#form-pesanan-aksi').val('update');
+                    $('#form-pesanan-id').val(d.id);
+                    $('#input-nama').val(d.nama_pelanggan);
+                    $('#input-hp').val(d.no_hp);
+                    $('#input-alamat').val(d.alamat);
+                    $('#input-harga').val(parseInt(d.total_harga));
+                    $('#input-tanggal').val(d.tanggal_pesan);
+                    $('#input-status').val(d.status_pesanan);
+                    $('#input-catatan').val(d.catatan || '');
+
+                    // Jika layanan custom tidak ada di dropdown, tambahkan opsi sementara
+                    if ($('#input-layanan option[value="' + d.jenis_layanan + '"]').length === 0) {
+                        $('#input-layanan').append(new Option(d.jenis_layanan, d.jenis_layanan));
+                    }
+                    $('#input-layanan').val(d.jenis_layanan);
+
+                    $('#modal-pesanan-title').text(`✏️ Edit Pesanan #${d.id}`);
+                    $('#btn-submit-pesanan').text('💾 Simpan Perubahan');
+                    $('#modal-pesanan').addClass('show');
+                } else {
+                    showAjaxAlert('danger', res.message);
+                }
+            }
+        });
     });
 
-    // Delegated Event: Tombol Simpan Status dari Dropdown (💾)
+    // Submit Form Create / Update
+    $('#form-pesanan-ajax').on('submit', function(e) {
+        e.preventDefault();
+        const formData = $(this).serialize();
+        const aksi = $('#form-pesanan-aksi').val();
+
+        $.ajax({
+            url: 'api/pesanan_crud.php',
+            type: 'POST',
+            dataType: 'json',
+            data: formData,
+            success: function(res) {
+                if (res.success) {
+                    closeModalPesanan();
+                    showAjaxAlert('success', res.message);
+                    fetchPesanan(aksi === 'create' ? 1 : currentPage);
+                } else {
+                    alert(res.message);
+                }
+            },
+            error: function() {
+                alert('Terjadi kesalahan server saat menyimpan data.');
+            }
+        });
+    });
+
+    // ============================================================
+    // QUICK STATUS & HAPUS PESANAN / ULASAN
+    // ============================================================
+    $(document).on('click', '.btn-quick-status', function() {
+        updateStatusAjax($(this).data('id'), $(this).data('status'));
+    });
+
     $(document).on('click', '.btn-ajax-save-status', function() {
         const id = $(this).data('id');
-        const nextStatus = $(`.ajax-status-select[data-id="${id}"]`).val();
-        updateStatusAjax(id, nextStatus);
+        updateStatusAjax(id, $(`.ajax-status-select[data-id="${id}"]`).val());
     });
 
     function updateStatusAjax(id, status) {
@@ -476,18 +656,13 @@ $(document).ready(function() {
                 } else {
                     showAjaxAlert('danger', res.message);
                 }
-            },
-            error: function() {
-                showAjaxAlert('danger', 'Terjadi kesalahan jaringan saat memperbarui status.');
             }
         });
     }
 
-    // Delegated Event: Hapus Pesanan AJAX (🗑️)
     $(document).on('click', '.btn-ajax-delete', function() {
         const id = $(this).data('id');
         const nama = $(this).data('nama');
-
         if (!confirm(`Yakin ingin menghapus pesanan #${id} atas nama "${nama}"?`)) return;
 
         $.ajax({
@@ -502,9 +677,27 @@ $(document).ready(function() {
                 } else {
                     showAjaxAlert('danger', res.message);
                 }
-            },
-            error: function() {
-                showAjaxAlert('danger', 'Gagal menghapus pesanan.');
+            }
+        });
+    });
+
+    // Hapus Ulasan AJAX di Tab Ulasan
+    $(document).on('click', '.btn-hapus-ulasan', function() {
+        const id = $(this).data('id');
+        if (!confirm(`Yakin ingin menghapus ulasan #${id} ini?`)) return;
+
+        $.ajax({
+            url: 'api/pesanan_crud.php',
+            type: 'POST',
+            dataType: 'json',
+            data: { aksi: 'hapus_ulasan', id: id },
+            success: function(res) {
+                if (res.success) {
+                    $(`#ulasan-row-${id}`).fadeOut(250, function() { $(this).remove(); });
+                    showAjaxAlert('success', res.message);
+                } else {
+                    showAjaxAlert('danger', res.message);
+                }
             }
         });
     });

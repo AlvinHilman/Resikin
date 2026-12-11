@@ -2,7 +2,7 @@
 /**
  * FILE: pesan.php — Halaman Form Pemesanan
  */
-require_once 'koneksi.php';
+require_once 'config/koneksi.php';
 requireLogin();
 
 $user_nama   = $_SESSION['user_nama']   ?? '';
@@ -78,7 +78,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Pesan Layanan — Resikin</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧹</text></svg>">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="assets/css/style.css">
 </head>
 <body>
 
@@ -247,7 +247,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     </div>
 
   </div>
-</div><script src="script.js"></script>
+</div><script src="assets/js/script.js"></script>
 <script>
   // Pre-trigger harga jika ada paket preset dari URL
   document.addEventListener('DOMContentLoaded', function() {

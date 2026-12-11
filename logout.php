@@ -3,7 +3,7 @@
  * FILE: logout.php
  * Menghapus session dan redirect ke halaman login
  */
-require_once 'koneksi.php';
+require_once 'config/koneksi.php';
 
 // Hapus semua data session
 $_SESSION = [];
