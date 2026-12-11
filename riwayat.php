@@ -1,36 +1,22 @@
 <?php
 /**
- * FILE: riwayat.php — Riwayat Pesanan Pelanggan
- * Menampilkan semua pesanan milik user yang sedang login.
- * Fitur: Tombol "Lihat Invoice" & "Beri Ulasan" (jika status Selesai)
+ * FILE: riwayat.php — Riwayat Pesanan Pelanggan (AJAX Filter & Real-Time Status)
  */
 require_once 'config/koneksi.php';
-requireLogin(); // Hanya user yang sudah login
+requireLogin();
 
 $user_id     = $_SESSION['user_id'];
 $user_nama   = $_SESSION['user_nama']   ?? 'Pengguna';
 $user_avatar = $_SESSION['user_avatar'] ?? '👤';
 
-// ============================================================
-// AMBIL SEMUA PESANAN MILIK USER INI
-// Filter dengan WHERE user_id = user yang login
-// ============================================================
-$stmt = $pdo->prepare(
-    "SELECT p.*,
-            -- Sub-query: cek apakah pesanan ini sudah diulas
-            (SELECT COUNT(*) FROM ulasan u
-             WHERE u.pesanan_id = p.id AND u.user_id = :uid2) AS sudah_diulas
-     FROM pesanan p
-     WHERE p.user_id = :uid
-     ORDER BY p.created_at DESC"
-);
-$stmt->execute([':uid' => $user_id, ':uid2' => $user_id]);
+// Ambil ringkasan statistik awal user ini
+$stmt = $pdo->prepare("SELECT status_pesanan, total_harga FROM pesanan WHERE user_id = :uid");
+$stmt->execute([':uid' => $user_id]);
 $riwayat = $stmt->fetchAll();
 
-// Hitung ringkasan statistik user ini
 $total_p   = count($riwayat);
 $selesai_p = count(array_filter($riwayat, fn($r) => $r['status_pesanan'] === 'Selesai'));
-$total_b   = array_sum(array_map(fn($r) => $r['status_pesanan']==='Selesai' ? $r['total_harga'] : 0, $riwayat));
+$total_b   = array_sum(array_map(fn($r) => $r['status_pesanan'] === 'Selesai' ? $r['total_harga'] : 0, $riwayat));
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -41,6 +27,19 @@ $total_b   = array_sum(array_map(fn($r) => $r['status_pesanan']==='Selesai' ? $r
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧹</text></svg>">
   <link rel="stylesheet" href="assets/css/style.css">
   <style>
+    /* Filter & Search Bar */
+    .search-bar-wrap { display: flex; align-items: center; gap: 10px; padding: 1rem 1.5rem; border-bottom: 1px solid var(--gray-100); flex-wrap: wrap; }
+    .search-input-group { display: flex; align-items: center; background: var(--gray-50); border: 1.5px solid var(--gray-200); border-radius: var(--r-md); overflow: hidden; transition: border-color var(--transition); flex: 1; min-width: 200px; }
+    .search-input-group:focus-within { border-color: var(--teal-400); background: #fff; }
+    .search-input-icon { padding: 0 0.75rem; font-size: 0.95rem; color: var(--gray-400); flex-shrink: 0; }
+    .search-input { flex: 1; border: none; background: transparent; outline: none; font-family: var(--font-body); font-size: 0.88rem; color: var(--gray-800); padding: 0.6rem 0.5rem 0.6rem 0; }
+    .filter-select { background: var(--gray-50); border: 1.5px solid var(--gray-200); border-radius: var(--r-md); font-family: var(--font-body); font-size: 0.86rem; color: var(--gray-800); padding: 0.58rem 0.85rem; outline: none; cursor: pointer; transition: border-color var(--transition); }
+    .filter-select:focus { border-color: var(--teal-400); background: #fff; }
+    .search-reset { color: var(--rose-500); font-size: 0.82rem; font-weight: 600; background: none; border: none; cursor: pointer; padding: 6px 10px; border-radius: var(--r-sm); transition: background var(--transition); }
+    .search-reset:hover { background: #fff1f2; }
+    .live-dot { display: inline-block; width: 8px; height: 8px; background: #10b981; border-radius: 50%; margin-right: 5px; animation: pulseDot 1.8s infinite; }
+    @keyframes pulseDot { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.4; transform: scale(0.8); } }
+
     /* Modal Ulasan */
     .modal-overlay {
       position: fixed; inset: 0; z-index: 2000;
@@ -48,7 +47,7 @@ $total_b   = array_sum(array_map(fn($r) => $r['status_pesanan']==='Selesai' ? $r
       display: flex; align-items: center; justify-content: center;
       padding: 1rem;
       animation: fadeIn 0.2s ease;
-      display: none; /* JS akan mengubah ke flex */
+      display: none;
     }
     .modal-overlay.open { display: flex; }
     @keyframes fadeIn { from { opacity:0; } to { opacity:1; } }
@@ -101,7 +100,7 @@ $total_b   = array_sum(array_map(fn($r) => $r['status_pesanan']==='Selesai' ? $r
     <div style="font-family:var(--font-display);font-weight:800;font-size:1.6rem;letter-spacing:-0.5px;margin-bottom:0.3rem;">
       📂 Riwayat Pesanan Saya
     </div>
-    <p style="opacity:0.82;font-size:0.92rem;">Semua pesanan layanan yang pernah kamu buat</p>
+    <p style="opacity:0.82;font-size:0.92rem;">Semua pesanan layanan yang pernah kamu buat · Pembaruan status otomatis</p>
   </div>
 </div>
 
@@ -111,33 +110,51 @@ $total_b   = array_sum(array_map(fn($r) => $r['status_pesanan']==='Selesai' ? $r
     <div class="stat-card">
       <div class="stat-icon teal">📋</div>
       <div>
-        <div class="stat-value"><?= $total_p ?></div>
+        <div class="stat-value" id="stat-my-total"><?= $total_p ?></div>
         <div class="stat-label">Total Pesanan</div>
       </div>
     </div>
     <div class="stat-card">
       <div class="stat-icon green">✅</div>
       <div>
-        <div class="stat-value"><?= $selesai_p ?></div>
+        <div class="stat-value" id="stat-my-selesai"><?= $selesai_p ?></div>
         <div class="stat-label">Pesanan Selesai</div>
       </div>
     </div>
     <div class="stat-card">
       <div class="stat-icon teal" style="font-size:1rem;">💰</div>
       <div>
-        <div class="stat-value" style="font-size:1.1rem;"><?= rupiah($total_b) ?></div>
+        <div class="stat-value" id="stat-my-bayar" style="font-size:1.1rem;"><?= rupiah($total_b) ?></div>
         <div class="stat-label">Total Pembayaran</div>
       </div>
     </div>
   </div>
 
   <div class="admin-table-wrap">
-    <div class="admin-table-header">
+    <div class="admin-table-header" style="flex-wrap:wrap;gap:10px;">
       <div>
         <div class="admin-table-title">📋 Daftar Pesanan Saya</div>
-        <div class="admin-table-sub"><?= $total_p ?> pesanan tercatat</div>
+        <div class="admin-table-sub" id="my-subtitle">
+          <span class="live-dot"></span><?= $total_p ?> pesanan tercatat (Live status aktif)
+        </div>
       </div>
       <a href="pesan.php" class="btn btn-primary btn-sm">➕ Pesan Baru</a>
+    </div>
+
+    <!-- Live Search & Filter Status -->
+    <div class="search-bar-wrap">
+      <div class="search-input-group">
+        <span class="search-input-icon">🔍</span>
+        <input type="text" id="my-search-input" class="search-input" placeholder="Cari paket layanan atau alamat…" autocomplete="off">
+      </div>
+      <select id="my-filter-status" class="filter-select">
+        <option value="">Semua Status</option>
+        <option value="Menunggu">🕐 Menunggu</option>
+        <option value="Diproses">🔄 Diproses</option>
+        <option value="Selesai">✅ Selesai</option>
+        <option value="Dibatalkan">❌ Dibatalkan</option>
+      </select>
+      <button type="button" id="btn-my-reset" class="search-reset" style="display:none;">✕ Reset</button>
     </div>
 
     <div style="overflow-x:auto;">
@@ -153,63 +170,16 @@ $total_b   = array_sum(array_map(fn($r) => $r['status_pesanan']==='Selesai' ? $r
             <th>Aksi</th>
           </tr>
         </thead>
-        <tbody>
-          <?php if (empty($riwayat)): ?>
-            <tr><td colspan="7">
-              <div class="empty-state">
-                <div class="empty-state-icon">📭</div>
-                <div class="empty-state-text">Kamu belum punya pesanan</div>
-                <a href="pesan.php" class="btn btn-primary btn-sm" style="margin-top:1rem;">➕ Pesan Sekarang</a>
-              </div>
-            </td></tr>
-          <?php else: $n=1; foreach ($riwayat as $row): ?>
-            <tr>
-              <td style="color:var(--text-light);font-weight:700;font-size:0.75rem;"><?= $n++ ?></td>
-              <td><span class="td-id">#<?= $row['id'] ?></span></td>
-              <td>
-                <div class="td-name-strong"><?= htmlspecialchars($row['jenis_layanan']) ?></div>
-                <div style="font-size:0.75rem;color:var(--text-muted);margin-top:2px;">
-                  📍 <?= mb_strimwidth(htmlspecialchars($row['alamat']), 0, 40, '…') ?>
-                </div>
-              </td>
-              <td class="hide-mobile" style="font-size:0.82rem;color:var(--text-muted);white-space:nowrap;">
-                <?= tglIndo($row['tanggal_pesan']) ?>
-              </td>
-              <td class="td-price"><?= rupiah($row['total_harga']) ?></td>
-              <td>
-                <span class="badge <?= badgeClass($row['status_pesanan']) ?>">
-                  <?= statusEmoji($row['status_pesanan']) ?> <?= $row['status_pesanan'] ?>
-                </span>
-              </td>
-              <td>
-                <div class="action-group" style="gap:5px;">
-
-                  <a href="invoice.php?id=<?= $row['id'] ?>"
-                     class="btn btn-secondary btn-sm"
-                     title="Lihat Invoice">
-                    🧾 Invoice
-                  </a>
-
-                  <?php if ($row['status_pesanan'] === 'Selesai'): ?>
-                    <?php if ($row['sudah_diulas']): ?>
-                      <span style="color:var(--emerald-500);font-size:0.78rem;font-weight:600;">✅ Diulas</span>
-                    <?php else: ?>
-                      <button class="btn btn-accent btn-sm"
-                              onclick="bukaModalUlasan(<?= $row['id'] ?>, '<?= addslashes(htmlspecialchars($row['jenis_layanan'])) ?>')"
-                              title="Beri ulasan untuk pesanan ini">
-                        ⭐ Beri Ulasan
-                      </button>
-                    <?php endif; ?>
-                  <?php endif; ?>
-
-                </div>
-              </td>
-            </tr>
-          <?php endforeach; endif; ?>
+        <tbody id="my-riwayat-tbody">
+          <tr><td colspan="7" style="text-align:center;padding:2rem;color:var(--text-muted);">Memuat riwayat pesanan…</td></tr>
         </tbody>
       </table>
     </div>
-  </div></div><div class="modal-overlay" id="modal-ulasan">
+  </div>
+</div>
+
+<!-- MODAL ULASAN -->
+<div class="modal-overlay" id="modal-ulasan">
   <div class="modal-box">
     <div class="modal-title">⭐ Beri Ulasan</div>
     <div class="modal-sub" id="modal-layanan-nama">Layanan: —</div>
@@ -245,6 +215,7 @@ $total_b   = array_sum(array_map(fn($r) => $r['status_pesanan']==='Selesai' ? $r
   </div>
 </div>
 
+<script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
 <script src="assets/js/script.js"></script>
 <script>
 // ============================================================
@@ -253,8 +224,7 @@ $total_b   = array_sum(array_map(fn($r) => $r['status_pesanan']==='Selesai' ? $r
 function bukaModalUlasan(pesananId, namaLayanan) {
     document.getElementById('input-pesanan-id').value = pesananId;
     document.getElementById('modal-layanan-nama').textContent = 'Layanan: ' + namaLayanan;
-    document.getElementById('input-rating').value = ''; // Reset rating
-    // Reset tampilan bintang
+    document.getElementById('input-rating').value = '';
     document.querySelectorAll('.star-btn').forEach(b => b.classList.remove('selected'));
     document.getElementById('modal-ulasan').classList.add('open');
 }
@@ -263,12 +233,10 @@ function tutupModal() {
     document.getElementById('modal-ulasan').classList.remove('open');
 }
 
-// Klik di luar modal box → tutup
 document.getElementById('modal-ulasan').addEventListener('click', function(e) {
     if (e.target === this) tutupModal();
 });
 
-// Pilih bintang: warnai semua bintang hingga yang diklik
 function pilihBintang(nilai) {
     document.getElementById('input-rating').value = nilai;
     document.querySelectorAll('.star-btn').forEach(btn => {
@@ -277,12 +245,78 @@ function pilihBintang(nilai) {
     });
 }
 
-// Validasi: pastikan rating sudah dipilih sebelum submit
 document.getElementById('form-ulasan').addEventListener('submit', function(e) {
     if (!document.getElementById('input-rating').value) {
         e.preventDefault();
         alert('⭐ Pilih rating bintang terlebih dahulu!');
     }
+});
+
+// ============================================================
+// AJAX Live Search, Filter & Auto-Refresh Real-Time
+// ============================================================
+$(document).ready(function() {
+    let searchTimer;
+
+    function fetchMyBookings() {
+        const keyword = $('#my-search-input').val().trim();
+        const status  = $('#my-filter-status').val();
+
+        if (keyword !== '' || status !== '') {
+            $('#btn-my-reset').show();
+        } else {
+            $('#btn-my-reset').hide();
+        }
+
+        $.ajax({
+            url: 'api/get_my_bookings.php',
+            type: 'GET',
+            dataType: 'json',
+            data: { keyword: keyword, status: status },
+            success: function(res) {
+                if (res.success) {
+                    $('#my-riwayat-tbody').html(res.table);
+
+                    // Update kartu statistik
+                    $('#stat-my-total').text(res.stats.total_p);
+                    $('#stat-my-selesai').text(res.stats.selesai_p);
+                    $('#stat-my-bayar').text(res.stats.total_b);
+
+                    if (res.is_filtered) {
+                        $('#my-subtitle').html(`<span class="live-dot"></span>Menampilkan <strong>${res.total_filtered}</strong> pesanan terfilter`);
+                    } else {
+                        $('#my-subtitle').html(`<span class="live-dot"></span>${res.stats.total_p} pesanan tercatat (Live status aktif)`);
+                    }
+                }
+            }
+        });
+    }
+
+    // Muat pertama kali
+    fetchMyBookings();
+
+    // Live search debounce 350ms
+    $('#my-search-input').on('keyup', function() {
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(fetchMyBookings, 350);
+    });
+
+    // Filter status
+    $('#my-filter-status').on('change', fetchMyBookings);
+
+    // Reset filter
+    $('#btn-my-reset').on('click', function() {
+        $('#my-search-input').val('');
+        $('#my-filter-status').val('');
+        fetchMyBookings();
+    });
+
+    // Polling otomatis setiap 10 detik (tidak dijalankan saat modal ulasan terbuka)
+    setInterval(function() {
+        if (!$('#modal-ulasan').hasClass('open')) {
+            fetchMyBookings();
+        }
+    }, 10000);
 });
 </script>
 </body>
