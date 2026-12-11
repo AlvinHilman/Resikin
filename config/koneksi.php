@@ -118,4 +118,27 @@ function renderNavbarAvatar($foto_profil) {
         return '<div style="width: 35px; height: 35px; border-radius: 50%; background-color: #ccc; display: flex; align-items: center; justify-content: center; font-weight: bold; color: white;">U</div>';
     }
 }
+// ============================================================
+// KEAMANAN CSRF TOKEN
+// ============================================================
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
+
+function getCsrfToken(): string {
+    if (empty($_SESSION['csrf_token'])) {
+        $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+    }
+    return $_SESSION['csrf_token'];
+}
+
+function verifyCsrfToken(): void {
+    $token = $_POST['csrf_token'] ?? $_SERVER['HTTP_X_CSRF_TOKEN'] ?? '';
+    if (!hash_equals(getCsrfToken(), $token)) {
+        http_response_code(403);
+        header('Content-Type: application/json');
+        echo json_encode(['success' => false, 'message' => 'Sesi tidak valid (CSRF Token mismatch). Silakan refresh halaman.']);
+        exit;
+    }
+}
 ?>

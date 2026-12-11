@@ -20,6 +20,8 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     exit;
 }
 
+verifyCsrfToken();
+
 $aksi = $_POST['aksi'] ?? 'update_status';
 $id   = intval($_POST['id'] ?? 0);
 

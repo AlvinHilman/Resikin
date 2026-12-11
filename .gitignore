@@ -10,3 +10,8 @@ Thumbs.db
 # Abaikan semua isi folder uploads kecuali .gitkeep (agar folder tetap ter-track)
 uploads/*
 !uploads/.gitkeep
+
+/vendor/
+.env
+.DS_Store
+Thumbs.db

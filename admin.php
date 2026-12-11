@@ -110,6 +110,7 @@ function renderPagination($current_page, $total_pages, $total_items, $offset, $p
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Admin Panel — Resikin</title>
+  <meta name="csrf-token" content="<?= getCsrfToken() ?>">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚙️</text></svg>">
   <link rel="stylesheet" href="assets/css/style.css">
   <style>
@@ -462,6 +463,11 @@ function switchTab(name) {
 }
 
 $(document).ready(function() {
+  $.ajaxSetup({
+    headers: {
+        'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')
+    }
+});
     let currentPage = 1;
     let searchTimer;
 

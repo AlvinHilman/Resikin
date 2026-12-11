@@ -32,12 +32,13 @@ try {
         exit;
     }
 
-    // Pastikan metode POST untuk aksi ubah data
     if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-        http_response_code(405);
-        echo json_encode(['success' => false, 'message' => 'Metode tidak diizinkan.']);
-        exit;
-    }
+    http_response_code(405);
+    echo json_encode(['success' => false, 'message' => 'Metode tidak diizinkan.']);
+    exit;
+}
+
+verifyCsrfToken();
 
     // 2. TAMBAH PESANAN BARU (CREATE)
     if ($aksi === 'create') {
