@@ -1,0 +1,12 @@
+# File sistem operasi (Windows & macOS)
+desktop.ini
+Thumbs.db
+.DS_Store
+
+# File editor / IDE
+.vscode/
+.idea/
+
+# Abaikan semua isi folder uploads kecuali .gitkeep (agar folder tetap ter-track)
+uploads/*
+!uploads/.gitkeep
