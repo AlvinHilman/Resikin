@@ -1,6 +1,6 @@
 <?php
 /**
- * FILE: admin.php — Dashboard Admin Resikin v5.1 (Full Fase 1 AJAX CRUD)
+ * FILE: admin.php — Dashboard Admin Resikin v5.2 (Full Fase 1 AJAX CRUD + Fase 2 Export)
  */
 require_once 'config/koneksi.php';
 requireAdmin();
@@ -222,16 +222,20 @@ function renderPagination($current_page, $total_pages, $total_items, $offset, $p
     </div>
 
     <!-- ============================================================
-         TAB 1: DATA PESANAN (FULL AJAX CRUD, LIVE SEARCH, FILTER)
+         TAB 1: DATA PESANAN (FULL AJAX CRUD, LIVE SEARCH, FILTER, EXPORT)
          ============================================================ -->
     <div class="tab-content <?= $tab==='pesanan'?'active':'' ?>" id="tab-pesanan">
       <div class="admin-table-wrap">
-        <div class="admin-table-header">
+        <div class="admin-table-header" style="flex-wrap:wrap;gap:10px;">
           <div>
             <div class="admin-table-title">📋 Daftar Pesanan</div>
             <div class="admin-table-sub" id="pesanan-subtitle"><?= $stat_total ?> pesanan terdaftar</div>
           </div>
-          <button type="button" id="btn-open-tambah" class="btn btn-primary btn-sm">➕ Tambah Pesanan</button>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" id="btn-export-excel" class="btn btn-ghost btn-sm" style="border-color:#10b981;color:#047857;">📊 Export Excel</button>
+            <button type="button" id="btn-export-pdf" class="btn btn-ghost btn-sm" style="border-color:#f43f5e;color:#be123c;">📄 Export PDF</button>
+            <button type="button" id="btn-open-tambah" class="btn btn-primary btn-sm">➕ Tambah Pesanan</button>
+          </div>
         </div>
 
         <!-- Search & Filter Status Bar -->
@@ -540,6 +544,19 @@ $(document).ready(function() {
         fetchPesanan($(this).data('page'));
     });
 
+    // Export Excel & PDF mengikuti filter aktif
+    $('#btn-export-excel').on('click', function() {
+        const keyword = encodeURIComponent($('#ajax-search-pesanan').val().trim());
+        const status  = encodeURIComponent($('#ajax-filter-status').val());
+        window.location.href = `exports/export_excel.php?keyword=${keyword}&status=${status}`;
+    });
+
+    $('#btn-export-pdf').on('click', function() {
+        const keyword = encodeURIComponent($('#ajax-search-pesanan').val().trim());
+        const status  = encodeURIComponent($('#ajax-filter-status').val());
+        window.location.href = `exports/export_pdf.php?keyword=${keyword}&status=${status}`;
+    });
+
     // ============================================================
     // MODAL TAMBAH & EDIT PESANAN (AJAX)
     // ============================================================
@@ -552,13 +569,11 @@ $(document).ready(function() {
         if (e.target === this) closeModalPesanan();
     });
 
-    // Isi otomatis harga default saat memilih paket
     $('#input-layanan').on('change', function() {
         const harga = $(this).find(':selected').data('harga');
         if (harga) $('#input-harga').val(harga);
     });
 
-    // Buka Modal Tambah
     $('#btn-open-tambah').on('click', function() {
         $('#form-pesanan-ajax')[0].reset();
         $('#form-pesanan-aksi').val('create');
@@ -568,7 +583,6 @@ $(document).ready(function() {
         $('#modal-pesanan').addClass('show');
     });
 
-    // Buka Modal Edit (ambil data detail via AJAX)
     $(document).on('click', '.btn-ajax-edit', function() {
         const id = $(this).data('id');
         $.ajax({
@@ -589,7 +603,6 @@ $(document).ready(function() {
                     $('#input-status').val(d.status_pesanan);
                     $('#input-catatan').val(d.catatan || '');
 
-                    // Jika layanan custom tidak ada di dropdown, tambahkan opsi sementara
                     if ($('#input-layanan option[value="' + d.jenis_layanan + '"]').length === 0) {
                         $('#input-layanan').append(new Option(d.jenis_layanan, d.jenis_layanan));
                     }
@@ -605,7 +618,6 @@ $(document).ready(function() {
         });
     });
 
-    // Submit Form Create / Update
     $('#form-pesanan-ajax').on('submit', function(e) {
         e.preventDefault();
         const formData = $(this).serialize();
@@ -681,7 +693,6 @@ $(document).ready(function() {
         });
     });
 
-    // Hapus Ulasan AJAX di Tab Ulasan
     $(document).on('click', '.btn-hapus-ulasan', function() {
         const id = $(this).data('id');
         if (!confirm(`Yakin ingin menghapus ulasan #${id} ini?`)) return;
