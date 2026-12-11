@@ -161,10 +161,13 @@ try {
     }
 
     // 5. Ambil statistik terbaru agar card dashboard ikut ter-update real-time
+    $pendapatanRaw = (float) $pdo->query("SELECT COALESCE(SUM(total_harga), 0) FROM pesanan WHERE status_pesanan = 'Selesai'")->fetchColumn();
+
     $stats = [
-        'total'   => (int) $pdo->query("SELECT COUNT(*) FROM pesanan")->fetchColumn(),
-        'tunggu'  => (int) $pdo->query("SELECT COUNT(*) FROM pesanan WHERE status_pesanan = 'Menunggu'")->fetchColumn(),
-        'selesai' => (int) $pdo->query("SELECT COUNT(*) FROM pesanan WHERE status_pesanan = 'Selesai'")->fetchColumn(),
+        'total'      => (int) $pdo->query("SELECT COUNT(*) FROM pesanan")->fetchColumn(),
+        'tunggu'     => (int) $pdo->query("SELECT COUNT(*) FROM pesanan WHERE status_pesanan = 'Menunggu'")->fetchColumn(),
+        'selesai'    => (int) $pdo->query("SELECT COUNT(*) FROM pesanan WHERE status_pesanan = 'Selesai'")->fetchColumn(),
+        'pendapatan' => rupiah($pendapatanRaw),
     ];
 
     echo json_encode([

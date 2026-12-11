@@ -1,6 +1,6 @@
 <?php
 /**
- * FILE: admin.php — Dashboard Admin Resikin v5.2 (Full Fase 1 AJAX CRUD + Fase 2 Export)
+ * FILE: admin.php — Dashboard Admin Resikin v5.3 (Real-time Pendapatan + AJAX CRUD + Export)
  */
 require_once 'config/koneksi.php';
 requireAdmin();
@@ -204,11 +204,12 @@ function renderPagination($current_page, $total_pages, $total_items, $offset, $p
     <!-- Container Alert Dinamis -->
     <div id="ajax-alert-container"></div>
 
-    <!-- Statistik Global -->
+    <!-- Statistik Global (Real-time via AJAX) -->
     <div class="stats-grid">
       <div class="stat-card"><div class="stat-icon teal">📋</div><div><div class="stat-value" id="stat-total"><?= $stat_total ?></div><div class="stat-label">Total Pesanan</div></div></div>
       <div class="stat-card"><div class="stat-icon amber">🕐</div><div><div class="stat-value" id="stat-tunggu"><?= $stat_tunggu ?></div><div class="stat-label">Menunggu Proses</div></div></div>
       <div class="stat-card"><div class="stat-icon green">✅</div><div><div class="stat-value" id="stat-selesai"><?= $stat_selesai ?></div><div class="stat-label">Pesanan Selesai</div></div></div>
+      <div class="stat-card"><div class="stat-icon green">💰</div><div><div class="stat-value" id="stat-pendapatan" style="font-size:1.25rem;"><?= rupiah($stat_pendapatan) ?></div><div class="stat-label">Total Pendapatan</div></div></div>
       <div class="stat-card"><div class="stat-icon teal">👥</div><div><div class="stat-value"><?= $stat_users ?></div><div class="stat-label">Pelanggan Terdaftar</div></div></div>
     </div>
 
@@ -505,9 +506,14 @@ $(document).ready(function() {
                         $('#pesanan-subtitle').text(`${res.stats.total} pesanan terdaftar`);
                     }
 
+                    // Update statistik card atas secara real-time (termasuk Total Pendapatan)
                     $('#stat-total').text(res.stats.total);
                     $('#stat-tunggu').text(res.stats.tunggu);
                     $('#stat-selesai').text(res.stats.selesai);
+                    if (res.stats.pendapatan !== undefined) {
+                        $('#stat-pendapatan').text(res.stats.pendapatan);
+                    }
+
                     if (res.stats.total > 0) {
                         $('#tab-badge-pesanan').text(res.stats.total).show();
                     } else {
