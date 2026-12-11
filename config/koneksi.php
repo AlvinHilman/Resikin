@@ -1,9 +1,11 @@
 <?php
 /**
- * FILE: koneksi.php
+ * FILE: config/koneksi.php
  */
 
-session_start();
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
 
 define('DB_HOST',    'localhost');
 define('DB_NAME',    'resikin_db');
@@ -11,7 +13,7 @@ define('DB_USER',    'root');
 define('DB_PASS',    '');
 define('DB_CHARSET', 'utf8mb4');
 
-$dsn = "mysql:host=".DB_HOST.";dbname=".DB_NAME.";charset=".DB_CHARSET;
+$dsn = "mysql:host=" . DB_HOST . ";dbname=" . DB_NAME . ";charset=" . DB_CHARSET;
 $options = [
     PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
     PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
@@ -24,7 +26,7 @@ try {
     die('<div style="font-family:sans-serif;padding:2rem;color:#dc2626;background:#fee2e2;border-radius:12px;margin:2rem;">
         <strong>❌ Koneksi Database Gagal</strong><br>
         Pastikan MySQL berjalan dan konfigurasi di koneksi.php sudah benar.<br>
-        <small>'.$e->getMessage().'</small>
+        <small>' . $e->getMessage() . '</small>
     </div>');
 }
 
@@ -38,7 +40,7 @@ function isAdmin() {
     return isLoggedIn() && ($_SESSION['user_role'] ?? '') === 'admin';
 }
 
-/** Redirect paksa ke halaman login jika belum login (BUG FIXED) */
+/** Redirect paksa ke halaman login jika belum login */
 function requireLogin() {
     if (!isLoggedIn()) {
         header('Location: index.php?mode=login');
@@ -61,27 +63,39 @@ function rupiah($angka) {
 
 /** Format tanggal Indonesia */
 function tglIndo($tgl) {
-    $bl = [1=>'Jan',2=>'Feb',3=>'Mar',4=>'Apr',5=>'Mei',6=>'Jun',
-            7=>'Jul',8=>'Agu',9=>'Sep',10=>'Okt',11=>'Nov',12=>'Des'];
+    $bl = [
+        1 => 'Jan', 2 => 'Feb', 3 => 'Mar', 4 => 'Apr', 5 => 'Mei', 6 => 'Jun',
+        7 => 'Jul', 8 => 'Agu', 9 => 'Sep', 10 => 'Okt', 11 => 'Nov', 12 => 'Des'
+    ];
     $ts = strtotime($tgl);
     return date('d', $ts) . ' ' . $bl[(int)date('m', $ts)] . ' ' . date('Y', $ts);
 }
 
 /** Badge class untuk status */
 function badgeClass($s) {
-    return ['Menunggu'=>'badge-warning','Diproses'=>'badge-info',
-            'Selesai'=>'badge-success','Dibatalkan'=>'badge-danger'][$s] ?? 'badge-warning';
+    return [
+        'Menunggu'   => 'badge-warning',
+        'Diproses'   => 'badge-info',
+        'Selesai'    => 'badge-success',
+        'Dibatalkan' => 'badge-danger'
+    ][$s] ?? 'badge-warning';
 }
 
 /** Emoji status */
 function statusEmoji($s) {
-    return ['Menunggu'=>'🕐','Diproses'=>'🔄','Selesai'=>'✅','Dibatalkan'=>'❌'][$s] ?? '🕐';
+    return [
+        'Menunggu'   => '🕐',
+        'Diproses'   => '🔄',
+        'Selesai'    => '✅',
+        'Dibatalkan' => '❌'
+    ][$s] ?? '🕐';
 }
 
 // ============================================================
 // KONFIGURASI UPLOAD & RENDER AVATAR GLOBAL
 // ============================================================
-define('UPLOAD_DIR', __DIR__ . '/uploads/');
+// Menggunakan dirname(__DIR__) karena koneksi.php berada di dalam folder config/
+define('UPLOAD_DIR', dirname(__DIR__) . '/uploads/');
 define('UPLOAD_URL', 'uploads/');
 
 function isAvatarFile($avatar) {
@@ -98,13 +112,10 @@ function renderAvatarInner($avatar) {
 
 // Fungsi Global untuk menampilkan Avatar di Navbar
 function renderNavbarAvatar($foto_profil) {
-    // Cek apakah user punya foto dan filenya benar-benar ada di folder uploads/
-    if (!empty($foto_profil) && file_exists(__DIR__ . '/uploads/' . $foto_profil)) {
-        // Jika ada, tampilkan gambar. Tambahkan time() agar kebal dari cache browser (bug gambar tidak berubah)
-        return '<img src="uploads/' . htmlspecialchars($foto_profil) . '?t=' . time() . '" alt="Profil" style="width: 35px; height: 35px; border-radius: 50%; object-fit: cover;">';
+    if (!empty($foto_profil) && file_exists(UPLOAD_DIR . $foto_profil)) {
+        return '<img src="' . UPLOAD_URL . htmlspecialchars($foto_profil) . '?t=' . time() . '" alt="Profil" style="width: 35px; height: 35px; border-radius: 50%; object-fit: cover;">';
     } else {
-        // Jika tidak ada, tampilkan icon default (sesuaikan dengan class icon di style.css kamu)
-        return '<div style="width: 35px; height: 35px; border-radius: 50%; background-color: #ccc; display: flex; align-items: center; justify-content: center; font-weight: bold; color: white;">U</div>'; 
+        return '<div style="width: 35px; height: 35px; border-radius: 50%; background-color: #ccc; display: flex; align-items: center; justify-content: center; font-weight: bold; color: white;">U</div>';
     }
 }
 ?>

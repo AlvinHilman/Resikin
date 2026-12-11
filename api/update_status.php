@@ -1,32 +1,65 @@
 <?php
-session_start();
+/**
+ * FILE: api/update_status.php
+ * Menangani aksi AJAX Ubah Status & Hapus Pesanan di Dashboard Admin
+ */
+
 require_once '../config/koneksi.php';
 
 header('Content-Type: application/json');
 
-if (!isset($_SESSION['role']) || $_SESSION['role'] !== 'admin') {
+if (!isAdmin()) {
     http_response_code(403);
-    echo json_encode(['success' => false, 'message' => 'Akses ditolak']);
+    echo json_encode(['success' => false, 'message' => 'Akses ditolak.']);
     exit;
 }
 
-$id     = isset($_POST['id']) ? (int)$_POST['id'] : 0;
-$status = isset($_POST['status']) ? trim($_POST['status']) : '';
-$allowedStatus = ['pending', 'diproses', 'selesai', 'dibatalkan'];
-
-if ($id <= 0 || !in_array($status, $allowedStatus)) {
-    echo json_encode(['success' => false, 'message' => 'Data tidak valid']);
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    http_response_code(405);
+    echo json_encode(['success' => false, 'message' => 'Metode tidak diizinkan.']);
     exit;
 }
 
-$stmt = $conn->prepare("UPDATE bookings SET status = ? WHERE id = ?");
-$stmt->bind_param("si", $status, $id);
+$aksi = $_POST['aksi'] ?? 'update_status';
+$id   = intval($_POST['id'] ?? 0);
 
-if ($stmt->execute()) {
+if ($id <= 0) {
+    echo json_encode(['success' => false, 'message' => 'ID pesanan tidak valid.']);
+    exit;
+}
+
+try {
+    if ($aksi === 'hapus') {
+        $pdo->prepare("DELETE FROM ulasan WHERE pesanan_id = :id")->execute([':id' => $id]);
+        $stmt = $pdo->prepare("DELETE FROM pesanan WHERE id = :id");
+        $stmt->execute([':id' => $id]);
+
+        if ($stmt->rowCount() > 0) {
+            echo json_encode(['success' => true, 'message' => "Pesanan #$id berhasil dihapus."]);
+        } else {
+            echo json_encode(['success' => false, 'message' => "Pesanan #$id tidak ditemukan."]);
+        }
+        exit;
+    }
+
+    // Aksi default: update status_pesanan
+    $status = trim($_POST['status'] ?? '');
+    $valid  = ['Menunggu', 'Diproses', 'Selesai', 'Dibatalkan'];
+
+    if (!in_array($status, $valid, true)) {
+        echo json_encode(['success' => false, 'message' => 'Status pesanan tidak valid.']);
+        exit;
+    }
+
+    $stmt = $pdo->prepare("UPDATE pesanan SET status_pesanan = :s WHERE id = :id");
+    $stmt->execute([':s' => $status, ':id' => $id]);
+
     echo json_encode([
         'success' => true,
-        'message' => 'Status pesanan berhasil diperbarui menjadi ' . ucfirst($status)
+        'message' => "Status pesanan #$id diubah menjadi $status."
     ]);
-} else {
-    echo json_encode(['success' => false, 'message' => 'Gagal memperbarui database']);
+
+} catch (PDOException $e) {
+    http_response_code(500);
+    echo json_encode(['success' => false, 'message' => 'Kesalahan database: ' . $e->getMessage()]);
 }

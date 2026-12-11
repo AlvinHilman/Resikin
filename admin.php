@@ -1,49 +1,15 @@
 <?php
 /**
- * FILE: admin.php — Dashboard Admin Resikin v4.1 (Bug Fix Paginasi Tab)
- * Fitur: Pencarian, Paginasi Multi-Tab (Pesanan, Users, Ulasan)
+ * FILE: admin.php — Dashboard Admin Resikin v5.0 (AJAX Live Search, Filter, & Quick Status)
  */
-require_once 'koneksi.php';
+require_once 'config/koneksi.php';
 requireAdmin();
 
 $user_nama   = $_SESSION['user_nama']   ?? 'Admin';
 $user_avatar = $_SESSION['user_avatar'] ?? '⚙️';
-$alert = $alert_type = '';
 
 // ============================================================
-// AKSI HAPUS (DELETE)
-// ============================================================
-if (($_GET['aksi'] ?? '') === 'hapus') {
-    $id = intval($_GET['id'] ?? 0);
-    if ($id > 0) {
-        $pdo->prepare("DELETE FROM ulasan WHERE pesanan_id = :id")->execute([':id' => $id]);
-        $stmt = $pdo->prepare("DELETE FROM pesanan WHERE id = :id");
-        if ($stmt->execute([':id' => $id])) {
-            $alert = "Pesanan <strong>#$id</strong> berhasil dihapus.";
-            $alert_type = 'success';
-        }
-    }
-}
-
-// ============================================================
-// AKSI UPDATE STATUS (UPDATE)
-// ============================================================
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['aksi_update'])) {
-    $id_up  = intval($_POST['id_update'] ?? 0);
-    $status = $_POST['status_baru'] ?? '';
-    $valid  = ['Menunggu', 'Diproses', 'Selesai', 'Dibatalkan'];
-
-    if ($id_up > 0 && in_array($status, $valid)) {
-        $stmt = $pdo->prepare("UPDATE pesanan SET status_pesanan = :s WHERE id = :id");
-        if ($stmt->execute([':s' => $status, ':id' => $id_up])) {
-            $alert = "Status pesanan <strong>#$id_up</strong> diubah menjadi <strong>$status</strong>.";
-            $alert_type = 'success';
-        }
-    }
-}
-
-// ============================================================
-// STATISTIK GLOBAL
+// STATISTIK GLOBAL AWAL
 // ============================================================
 $stat_total      = (int) $pdo->query("SELECT COUNT(*) FROM pesanan")->fetchColumn();
 $stat_tunggu     = (int) $pdo->query("SELECT COUNT(*) FROM pesanan WHERE status_pesanan = 'Menunggu'")->fetchColumn();
@@ -52,49 +18,19 @@ $stat_pendapatan = (float) $pdo->query("SELECT COALESCE(SUM(total_harga),0) FROM
 $stat_users      = (int) $pdo->query("SELECT COUNT(*) FROM users WHERE role = 'pelanggan'")->fetchColumn();
 
 // ============================================================
-// KONFIGURASI PAGINASI (MULTI-TAB)
+// KONFIGURASI PAGINASI (TAB USERS & ULASAN)
 // ============================================================
 define('PER_PAGE', 5);
-$tab          = $_GET['tab'] ?? 'pesanan';
-$keyword      = htmlspecialchars(trim($_GET['keyword'] ?? ''));
-
-// Parameter halaman terpisah agar tidak bentrok saat pindah tab
-$page_pesanan = max(1, intval($_GET['p_pes'] ?? 1));
-$page_users   = max(1, intval($_GET['p_usr'] ?? 1));
-$page_ulasan  = max(1, intval($_GET['p_uls'] ?? 1));
+$tab         = $_GET['tab'] ?? 'pesanan';
+$page_users  = max(1, intval($_GET['p_usr'] ?? 1));
+$page_ulasan = max(1, intval($_GET['p_uls'] ?? 1));
 
 // ------------------------------------------------------------
-// 1. DATA PESANAN (Filter & Limit)
+// DATA PENGGUNA (Limit)
 // ------------------------------------------------------------
-if ($keyword !== '') {
-    $count_stmt = $pdo->prepare("SELECT COUNT(*) FROM pesanan WHERE nama_pelanggan LIKE :kw OR jenis_layanan LIKE :kw2");
-    $count_stmt->execute([':kw' => "%$keyword%", ':kw2' => "%$keyword%"]);
-} else {
-    $count_stmt = $pdo->query("SELECT COUNT(*) FROM pesanan");
-}
-$total_filtered = (int) $count_stmt->fetchColumn();
-$total_pages_pesanan = max(1, ceil($total_filtered / PER_PAGE));
-$offset_pesanan = ($page_pesanan - 1) * PER_PAGE;
-
-if ($keyword !== '') {
-    $sql_pesanan = "SELECT * FROM pesanan WHERE nama_pelanggan LIKE :kw OR jenis_layanan LIKE :kw2 ORDER BY created_at DESC LIMIT :lim OFFSET :off";
-    $stmt_pesanan = $pdo->prepare($sql_pesanan);
-    $stmt_pesanan->bindValue(':kw',  "%$keyword%", PDO::PARAM_STR);
-    $stmt_pesanan->bindValue(':kw2', "%$keyword%", PDO::PARAM_STR);
-} else {
-    $stmt_pesanan = $pdo->prepare("SELECT * FROM pesanan ORDER BY created_at DESC LIMIT :lim OFFSET :off");
-}
-$stmt_pesanan->bindValue(':lim', PER_PAGE, PDO::PARAM_INT);
-$stmt_pesanan->bindValue(':off', $offset_pesanan,  PDO::PARAM_INT);
-$stmt_pesanan->execute();
-$pesanan = $stmt_pesanan->fetchAll();
-
-// ------------------------------------------------------------
-// 2. DATA PENGGUNA (Limit)
-// ------------------------------------------------------------
-$count_users = (int) $pdo->query("SELECT COUNT(*) FROM users")->fetchColumn();
+$count_users       = (int) $pdo->query("SELECT COUNT(*) FROM users")->fetchColumn();
 $total_pages_users = max(1, ceil($count_users / PER_PAGE));
-$offset_users = ($page_users - 1) * PER_PAGE;
+$offset_users      = ($page_users - 1) * PER_PAGE;
 
 $stmt_users = $pdo->prepare("SELECT * FROM users ORDER BY created_at DESC LIMIT :lim OFFSET :off");
 $stmt_users->bindValue(':lim', PER_PAGE, PDO::PARAM_INT);
@@ -103,11 +39,11 @@ $stmt_users->execute();
 $users = $stmt_users->fetchAll();
 
 // ------------------------------------------------------------
-// 3. DATA ULASAN (Limit)
+// DATA ULASAN (Limit)
 // ------------------------------------------------------------
-$count_ulasan = (int) $pdo->query("SELECT COUNT(*) FROM ulasan")->fetchColumn();
+$count_ulasan       = (int) $pdo->query("SELECT COUNT(*) FROM ulasan")->fetchColumn();
 $total_pages_ulasan = max(1, ceil($count_ulasan / PER_PAGE));
-$offset_ulasan = ($page_ulasan - 1) * PER_PAGE;
+$offset_ulasan      = ($page_ulasan - 1) * PER_PAGE;
 
 $stmt_ulasan = $pdo->prepare("
     SELECT u.*, us.nama AS nama_user, us.avatar, p.jenis_layanan, p.tanggal_pesan
@@ -121,40 +57,34 @@ $ulasan_list = $stmt_ulasan->fetchAll();
 
 $avg_rating = $count_ulasan > 0 ? round((float)$pdo->query("SELECT AVG(rating) FROM ulasan")->fetchColumn(), 1) : 0;
 
-
 // ============================================================
-// FUNGSI HELPER: URL & RENDER HTML PAGINATION
+// FUNGSI HELPER: URL & RENDER HTML PAGINATION (USERS & ULASAN)
 // ============================================================
 function buildUrl(array $params): string {
-    // Digunakan array_filter dengan callback agar nilai string '0' tidak ikut terhapus
     $base = array_filter([
-        'tab'     => $_GET['tab']     ?? 'pesanan',
-        'keyword' => $_GET['keyword'] ?? '',
-        'p_pes'   => $_GET['p_pes']   ?? 1,
-        'p_usr'   => $_GET['p_usr']   ?? 1,
-        'p_uls'   => $_GET['p_uls']   ?? 1,
+        'tab'   => $_GET['tab']   ?? 'pesanan',
+        'p_usr' => $_GET['p_usr'] ?? 1,
+        'p_uls' => $_GET['p_uls'] ?? 1,
     ], fn($v) => $v !== '' && $v !== null);
-    
+
     return 'admin.php?' . http_build_query(array_merge($base, $params));
 }
 
-// BUG FIX: Menambahkan parameter $target_tab untuk memaksa URL tertuju ke tab yang benar
 function renderPagination($current_page, $total_pages, $total_items, $offset, $param_name, $target_tab, $note = '') {
     if ($total_items <= 0) return '';
     $start = $offset + 1;
-    $end = min($offset + PER_PAGE, $total_items);
-    
-    $html = '<div class="pagination-wrap">';
+    $end   = min($offset + PER_PAGE, $total_items);
+
+    $html  = '<div class="pagination-wrap">';
     $html .= '<span>Menampilkan <strong>' . $start . ' – ' . $end . '</strong> dari <strong>' . $total_items . '</strong> data ' . $note . '</span>';
     $html .= '<div class="pagination-links">';
-    
-    // Prev
+
     $html .= '<a href="' . buildUrl(['tab' => $target_tab, $param_name => $current_page - 1]) . '" class="page-btn ' . ($current_page <= 1 ? 'disabled' : '') . '">‹</a>';
-    
+
     $start_pg = max(1, $current_page - 2);
     $end_pg   = min($total_pages, $start_pg + 4);
     $start_pg = max(1, $end_pg - 4);
-    
+
     if ($start_pg > 1) {
         $html .= '<a href="' . buildUrl(['tab' => $target_tab, $param_name => 1]) . '" class="page-btn">1</a>';
         if ($start_pg > 2) $html .= '<span style="padding:0 4px;color:var(--gray-400);">…</span>';
@@ -167,11 +97,10 @@ function renderPagination($current_page, $total_pages, $total_items, $offset, $p
         if ($end_pg < $total_pages - 1) $html .= '<span style="padding:0 4px;color:var(--gray-400);">…</span>';
         $html .= '<a href="' . buildUrl(['tab' => $target_tab, $param_name => $total_pages]) . '" class="page-btn">' . $total_pages . '</a>';
     }
-    
-    // Next
+
     $html .= '<a href="' . buildUrl(['tab' => $target_tab, $param_name => $current_page + 1]) . '" class="page-btn ' . ($current_page >= $total_pages ? 'disabled' : '') . '">›</a>';
     $html .= '</div></div>';
-    
+
     return $html;
 }
 ?>
@@ -182,7 +111,7 @@ function renderPagination($current_page, $total_pages, $total_items, $offset, $p
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Admin Panel — Resikin</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚙️</text></svg>">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="assets/css/style.css">
   <style>
     /* Tab navigation */
     .admin-tabs { display:flex; gap:4px; margin-bottom:1.5rem; background:var(--white); padding:4px; border-radius:var(--r-lg); border:1px solid var(--gray-100); width:fit-content; }
@@ -191,19 +120,20 @@ function renderPagination($current_page, $total_pages, $total_items, $offset, $p
     .admin-tab-btn:hover:not(.active) { background:var(--gray-100); color:var(--gray-700); }
     .tab-content { display:none; }
     .tab-content.active { display:block; animation:pageFadeIn 0.3s ease; }
-    /* Search bar */
+    /* Search & Filter bar */
     .search-bar-wrap { display: flex; align-items: center; gap: 10px; padding: 1rem 1.5rem; border-bottom: 1px solid var(--gray-100); flex-wrap: wrap; }
-    .search-input-group { display: flex; align-items: center; background: var(--gray-50); border: 1.5px solid var(--gray-200); border-radius: var(--r-md); overflow: hidden; transition: border-color var(--transition); flex: 1; min-width: 200px; }
+    .search-input-group { display: flex; align-items: center; background: var(--gray-50); border: 1.5px solid var(--gray-200); border-radius: var(--r-md); overflow: hidden; transition: border-color var(--transition); flex: 1; min-width: 220px; }
     .search-input-group:focus-within { border-color: var(--teal-400); background: #fff; }
     .search-input-icon { padding: 0 0.75rem; font-size: 0.95rem; color: var(--gray-400); flex-shrink: 0; }
     .search-input { flex: 1; border: none; background: transparent; outline: none; font-family: var(--font-body); font-size: 0.88rem; color: var(--gray-800); padding: 0.6rem 0.5rem 0.6rem 0; }
-    .search-badge { display: inline-flex; align-items: center; gap: 5px; background: var(--teal-50); border: 1px solid var(--teal-200); color: var(--teal-700); font-size: 0.78rem; font-weight: 600; padding: 3px 10px; border-radius: 99px; }
-    .search-reset { color: var(--rose-500); font-size: 0.82rem; font-weight: 600; background: none; border: none; cursor: pointer; padding: 4px 8px; border-radius: var(--r-sm); transition: background var(--transition); }
+    .filter-select { background: var(--gray-50); border: 1.5px solid var(--gray-200); border-radius: var(--r-md); font-family: var(--font-body); font-size: 0.86rem; color: var(--gray-800); padding: 0.58rem 0.85rem; outline: none; cursor: pointer; transition: border-color var(--transition); }
+    .filter-select:focus { border-color: var(--teal-400); background: #fff; }
+    .search-reset { color: var(--rose-500); font-size: 0.82rem; font-weight: 600; background: none; border: none; cursor: pointer; padding: 6px 10px; border-radius: var(--r-sm); transition: background var(--transition); }
     .search-reset:hover { background: #fff1f2; }
     /* Pagination */
     .pagination-wrap { display: flex; align-items: center; justify-content: space-between; padding: 0.85rem 1.5rem; border-top: 1px solid var(--gray-100); flex-wrap: wrap; gap: 0.5rem; font-size: 0.8rem; color: var(--text-muted); }
     .pagination-links { display: flex; align-items: center; gap: 4px; }
-    .page-btn { min-width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; border-radius: var(--r-sm); font-family: var(--font-display); font-weight: 600; font-size: 0.82rem; color: var(--gray-600); background: var(--white); border: 1.5px solid var(--gray-200); text-decoration: none; transition: all var(--transition); }
+    .page-btn { min-width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; border-radius: var(--r-sm); font-family:var(--font-display); font-weight: 600; font-size: 0.82rem; color: var(--gray-600); background: var(--white); border: 1.5px solid var(--gray-200); text-decoration: none; transition: all var(--transition); }
     .page-btn:hover { border-color: var(--teal-400); color: var(--teal-700); background: var(--teal-50); }
     .page-btn.active { background: linear-gradient(135deg, var(--teal-500), var(--teal-600)); border-color: transparent; color: #fff; box-shadow: 0 2px 8px rgba(20,184,166,0.3); }
     .page-btn.disabled { opacity: 0.4; pointer-events: none; }
@@ -243,7 +173,7 @@ function renderPagination($current_page, $total_pages, $total_items, $offset, $p
     </button>
 
     <div class="sidebar-section-label">Akun</div>
-    <a href="home.php"  class="sidebar-link"><span class="sidebar-link-icon">🏠</span> Ke Halaman Utama</a>
+    <a href="home.php"   class="sidebar-link"><span class="sidebar-link-icon">🏠</span> Ke Halaman Utama</a>
     <a href="logout.php" class="sidebar-link"><span class="sidebar-link-icon">🚪</span> Logout</a>
   </aside>
 
@@ -253,52 +183,53 @@ function renderPagination($current_page, $total_pages, $total_items, $offset, $p
       <p style="color:var(--text-muted);font-size:0.88rem;margin-top:2px;">Selamat datang, <strong><?= htmlspecialchars($user_nama) ?></strong> · <?= date('l, d F Y') ?></p>
     </div>
 
-    <?php if ($alert): ?>
-      <div class="alert alert-<?= $alert_type ?>" id="admin-alert">
-        <span class="alert-icon"><?= $alert_type==='success'?'✅':'❌' ?></span>
-        <div class="alert-content"><strong><?= $alert_type==='success'?'Berhasil!':'Gagal!' ?></strong> <?= $alert ?></div>
-        <button class="alert-close" onclick="tutupAlert('admin-alert')">✕</button>
-      </div>
-    <?php endif; ?>
+    <!-- Container Alert Dinamis (untuk notifikasi AJAX) -->
+    <div id="ajax-alert-container"></div>
 
+    <!-- Statistik Global -->
     <div class="stats-grid">
-      <div class="stat-card"><div class="stat-icon teal">📋</div><div><div class="stat-value"><?= $stat_total ?></div><div class="stat-label">Total Pesanan</div></div></div>
-      <div class="stat-card"><div class="stat-icon amber">🕐</div><div><div class="stat-value"><?= $stat_tunggu ?></div><div class="stat-label">Menunggu Proses</div></div></div>
-      <div class="stat-card"><div class="stat-icon green">✅</div><div><div class="stat-value"><?= $stat_selesai ?></div><div class="stat-label">Pesanan Selesai</div></div></div>
+      <div class="stat-card"><div class="stat-icon teal">📋</div><div><div class="stat-value" id="stat-total"><?= $stat_total ?></div><div class="stat-label">Total Pesanan</div></div></div>
+      <div class="stat-card"><div class="stat-icon amber">🕐</div><div><div class="stat-value" id="stat-tunggu"><?= $stat_tunggu ?></div><div class="stat-label">Menunggu Proses</div></div></div>
+      <div class="stat-card"><div class="stat-icon green">✅</div><div><div class="stat-value" id="stat-selesai"><?= $stat_selesai ?></div><div class="stat-label">Pesanan Selesai</div></div></div>
       <div class="stat-card"><div class="stat-icon teal">👥</div><div><div class="stat-value"><?= $stat_users ?></div><div class="stat-label">Pelanggan Terdaftar</div></div></div>
     </div>
 
+    <!-- Tab Navigation -->
     <div class="admin-tabs">
       <button class="admin-tab-btn <?= $tab==='pesanan'?'active':'' ?>" id="tab-btn-pesanan" onclick="switchTab('pesanan')">
-        📋 Data Pesanan <?php if($stat_total>0): ?><span style="background:var(--teal-100);color:var(--teal-700);padding:1px 7px;border-radius:99px;font-size:0.72rem;"><?= $stat_total ?></span><?php endif; ?>
+        📋 Data Pesanan <span id="tab-badge-pesanan" style="background:var(--teal-100);color:var(--teal-700);padding:1px 7px;border-radius:99px;font-size:0.72rem;<?= $stat_total > 0 ? '' : 'display:none;' ?>"><?= $stat_total ?></span>
       </button>
       <button class="admin-tab-btn <?= $tab==='users'?'active':'' ?>" id="tab-btn-users" onclick="switchTab('users')">👥 Pengguna</button>
       <button class="admin-tab-btn <?= $tab==='ulasan'?'active':'' ?>" id="tab-btn-ulasan" onclick="switchTab('ulasan')">⭐ Ulasan</button>
     </div>
 
+    <!-- ============================================================
+         TAB 1: DATA PESANAN (FULL AJAX LIVE SEARCH, FILTER, PAGINATION)
+         ============================================================ -->
     <div class="tab-content <?= $tab==='pesanan'?'active':'' ?>" id="tab-pesanan">
       <div class="admin-table-wrap">
         <div class="admin-table-header">
           <div>
             <div class="admin-table-title">📋 Daftar Pesanan</div>
-            <div class="admin-table-sub"><?= $keyword ? "<strong>$total_filtered</strong> pesanan ditemukan" : "$stat_total pesanan terdaftar" ?></div>
+            <div class="admin-table-sub" id="pesanan-subtitle"><?= $stat_total ?> pesanan terdaftar</div>
           </div>
           <a href="pesan.php" class="btn btn-primary btn-sm">➕ Tambah Pesanan</a>
         </div>
 
+        <!-- Search & Filter Status Bar -->
         <div class="search-bar-wrap">
-          <form method="GET" action="admin.php" style="display:flex;align-items:center;gap:8px;flex:1;flex-wrap:wrap;">
-            <input type="hidden" name="tab" value="pesanan">
-            <div class="search-input-group">
-              <span class="search-input-icon">🔍</span>
-              <input type="text" name="keyword" class="search-input" placeholder="Cari nama pelanggan atau jenis layanan…" value="<?= htmlspecialchars($keyword) ?>" autocomplete="off">
-            </div>
-            <button type="submit" class="btn btn-primary btn-sm">Cari</button>
-            <?php if ($keyword): ?>
-              <a href="admin.php?tab=pesanan" class="search-reset">✕ Reset</a>
-              <span class="search-badge">🔎 "<?= htmlspecialchars($keyword) ?>"</span>
-            <?php endif; ?>
-          </form>
+          <div class="search-input-group">
+            <span class="search-input-icon">🔍</span>
+            <input type="text" id="ajax-search-pesanan" class="search-input" placeholder="Ketik nama pelanggan, jenis layanan, no. HP, atau alamat…" autocomplete="off">
+          </div>
+          <select id="ajax-filter-status" class="filter-select">
+            <option value="">Semua Status</option>
+            <option value="Menunggu">🕐 Menunggu</option>
+            <option value="Diproses">🔄 Diproses</option>
+            <option value="Selesai">✅ Selesai</option>
+            <option value="Dibatalkan">❌ Dibatalkan</option>
+          </select>
+          <button type="button" id="btn-reset-filter" class="search-reset" style="display:none;">✕ Reset Filter</button>
         </div>
 
         <div style="overflow-x:auto;">
@@ -306,43 +237,19 @@ function renderPagination($current_page, $total_pages, $total_items, $offset, $p
             <thead>
               <tr><th>#</th><th>ID</th><th>Pelanggan</th><th class="hide-mobile">No. HP</th><th class="hide-mobile">Alamat</th><th>Paket Layanan</th><th class="hide-mobile">Tanggal</th><th>Total</th><th>Status</th><th>Aksi</th></tr>
             </thead>
-            <tbody>
-              <?php if (empty($pesanan)): ?>
-                <tr><td colspan="10"><div class="empty-state"><div class="empty-state-icon"><?= $keyword ? '🔍' : '📭' ?></div><div class="empty-state-text"><?= $keyword ? "Tidak ada pesanan cocok" : 'Belum ada pesanan' ?></div></div></td></tr>
-              <?php else: $n = $offset_pesanan + 1; foreach ($pesanan as $row): ?>
-                <tr id="row-<?= $row['id'] ?>">
-                  <td style="color:var(--text-light);font-weight:700;font-size:0.75rem;"><?= $n++ ?></td>
-                  <td><span class="td-id">#<?= $row['id'] ?></span></td>
-                  <td><div class="td-name-strong"><?= htmlspecialchars($row['nama_pelanggan']) ?></div></td>
-                  <td class="td-muted hide-mobile"><?= htmlspecialchars($row['no_hp']) ?></td>
-                  <td class="hide-mobile"><div style="max-width:150px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:0.78rem;color:var(--text-muted);" title="<?= htmlspecialchars($row['alamat']) ?>"><?= htmlspecialchars($row['alamat']) ?></div></td>
-                  <td style="font-size:0.8rem;color:var(--teal-700);font-weight:500;max-width:140px;"><?= htmlspecialchars($row['jenis_layanan']) ?></td>
-                  <td class="hide-mobile" style="font-size:0.8rem;color:var(--text-muted);white-space:nowrap;"><?= tglIndo($row['tanggal_pesan']) ?></td>
-                  <td class="td-price"><?= rupiah($row['total_harga']) ?></td>
-                  <td><span class="badge <?= badgeClass($row['status_pesanan']) ?>"><?= statusEmoji($row['status_pesanan']) ?> <?= $row['status_pesanan'] ?></span></td>
-                  <td>
-                    <div class="action-group">
-                      <form method="POST" action="admin.php?tab=pesanan&keyword=<?= urlencode($keyword) ?>&p_pes=<?= $page_pesanan ?>" style="display:flex;gap:4px;align-items:center;">
-                        <input type="hidden" name="aksi_update" value="1"><input type="hidden" name="id_update" value="<?= $row['id'] ?>">
-                        <select name="status_baru" class="status-select">
-                          <?php foreach (['Menunggu','Diproses','Selesai','Dibatalkan'] as $s): ?>
-                            <option value="<?= $s ?>" <?= $row['status_pesanan']===$s?'selected':'' ?>><?= statusEmoji($s) ?> <?= $s ?></option>
-                          <?php endforeach; ?>
-                        </select>
-                        <button type="submit" class="btn btn-save" title="Simpan status">💾</button>
-                      </form>
-                      <button class="btn btn-danger" onclick="konfirmasiHapus(<?= $row['id'] ?>,'<?= addslashes(htmlspecialchars($row['nama_pelanggan'])) ?>')">🗑️</button>
-                    </div>
-                  </td>
-                </tr>
-              <?php endforeach; endif; ?>
+            <tbody id="pesanan-tbody">
+              <tr><td colspan="10" style="text-align:center;padding:2rem;color:var(--text-muted);">Memuat data pesanan…</td></tr>
             </tbody>
           </table>
         </div>
-        <?= renderPagination($page_pesanan, $total_pages_pesanan, $total_filtered, $offset_pesanan, 'p_pes', 'pesanan', $keyword ? '(hasil cari)' : '') ?>
+
+        <div id="pesanan-pagination"></div>
       </div>
     </div>
 
+    <!-- ============================================================
+         TAB 2: DATA PENGGUNA
+         ============================================================ -->
     <div class="tab-content <?= $tab==='users'?'active':'' ?>" id="tab-users">
       <div class="admin-table-wrap">
         <div class="admin-table-header">
@@ -383,6 +290,9 @@ function renderPagination($current_page, $total_pages, $total_items, $offset, $p
       </div>
     </div>
 
+    <!-- ============================================================
+         TAB 3: DATA ULASAN
+         ============================================================ -->
     <div class="tab-content <?= $tab==='ulasan'?'active':'' ?>" id="tab-ulasan">
       <div class="admin-table-wrap">
         <div class="admin-table-header">
@@ -429,7 +339,8 @@ function renderPagination($current_page, $total_pages, $total_items, $offset, $p
   </main>
 </div>
 
-<script src="script.js"></script>
+<script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+<script src="assets/js/script.js"></script>
 <script>
 function switchTab(name) {
     document.querySelectorAll('.admin-tab-btn').forEach(b => b.classList.remove('active'));
@@ -441,11 +352,163 @@ function switchTab(name) {
     document.querySelectorAll('.sidebar-link').forEach(b => b.classList.remove('active'));
     document.getElementById('sidebar-link-' + name)?.classList.add('active');
 
-    // Menambahkan parameter tab ke URL tanpa refresh agar saat disubmit form/reload tab tetap aktif
     const url = new URL(window.location);
     url.searchParams.set('tab', name);
     window.history.pushState({}, '', url);
 }
+
+$(document).ready(function() {
+    let currentPage = 1;
+    let searchTimer;
+
+    function showAjaxAlert(type, message) {
+        const icon = type === 'success' ? '✅' : '❌';
+        const title = type === 'success' ? 'Berhasil!' : 'Gagal!';
+        const html = `
+            <div class="alert alert-${type}" id="ajax-alert-box">
+                <span class="alert-icon">${icon}</span>
+                <div class="alert-content"><strong>${title}</strong> ${message}</div>
+                <button class="alert-close" onclick="this.parentElement.remove()">✕</button>
+            </div>
+        `;
+        $('#ajax-alert-container').html(html);
+        setTimeout(() => $('#ajax-alert-box').fadeOut(300, function() { $(this).remove(); }), 4000);
+    }
+
+    function fetchPesanan(page = 1) {
+        currentPage = page;
+        const keyword = $('#ajax-search-pesanan').val().trim();
+        const status  = $('#ajax-filter-status').val();
+
+        if (keyword !== '' || status !== '') {
+            $('#btn-reset-filter').show();
+        } else {
+            $('#btn-reset-filter').hide();
+        }
+
+        $.ajax({
+            url: 'api/get_bookings.php',
+            type: 'GET',
+            dataType: 'json',
+            data: { keyword: keyword, status: status, page: page },
+            success: function(res) {
+                if (res.success) {
+                    $('#pesanan-tbody').html(res.table);
+                    $('#pesanan-pagination').html(res.pagination);
+
+                    // Update subtitle & badge
+                    if (res.is_filtered) {
+                        $('#pesanan-subtitle').html(`<strong>${res.total_filtered}</strong> pesanan ditemukan`);
+                    } else {
+                        $('#pesanan-subtitle').text(`${res.stats.total} pesanan terdaftar`);
+                    }
+
+                    // Update statistik card atas secara real-time
+                    $('#stat-total').text(res.stats.total);
+                    $('#stat-tunggu').text(res.stats.tunggu);
+                    $('#stat-selesai').text(res.stats.selesai);
+                    if (res.stats.total > 0) {
+                        $('#tab-badge-pesanan').text(res.stats.total).show();
+                    } else {
+                        $('#tab-badge-pesanan').hide();
+                    }
+                }
+            },
+            error: function(xhr) {
+                $('#pesanan-tbody').html(`<tr><td colspan="10" style="text-align:center;color:var(--rose-500);padding:1.5rem;">Gagal memuat data pesanan (HTTP ${xhr.status}).</td></tr>`);
+            }
+        });
+    }
+
+    // Muat data pertama kali
+    fetchPesanan(1);
+
+    // Live Search (debounce 350ms)
+    $('#ajax-search-pesanan').on('keyup', function() {
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(() => fetchPesanan(1), 350);
+    });
+
+    // Filter Status Dropdown
+    $('#ajax-filter-status').on('change', function() {
+        fetchPesanan(1);
+    });
+
+    // Reset Filter
+    $('#btn-reset-filter').on('click', function() {
+        $('#ajax-search-pesanan').val('');
+        $('#ajax-filter-status').val('');
+        fetchPesanan(1);
+    });
+
+    // Delegated Event: Pagination
+    $(document).on('click', '.ajax-page-btn', function(e) {
+        e.preventDefault();
+        if ($(this).hasClass('disabled')) return;
+        const page = $(this).data('page');
+        fetchPesanan(page);
+    });
+
+    // Delegated Event: Quick Status Button (1 Klik Proses / Selesai)
+    $(document).on('click', '.btn-quick-status', function() {
+        const id = $(this).data('id');
+        const nextStatus = $(this).data('status');
+        updateStatusAjax(id, nextStatus);
+    });
+
+    // Delegated Event: Tombol Simpan Status dari Dropdown (💾)
+    $(document).on('click', '.btn-ajax-save-status', function() {
+        const id = $(this).data('id');
+        const nextStatus = $(`.ajax-status-select[data-id="${id}"]`).val();
+        updateStatusAjax(id, nextStatus);
+    });
+
+    function updateStatusAjax(id, status) {
+        $.ajax({
+            url: 'api/update_status.php',
+            type: 'POST',
+            dataType: 'json',
+            data: { aksi: 'update_status', id: id, status: status },
+            success: function(res) {
+                if (res.success) {
+                    showAjaxAlert('success', res.message);
+                    fetchPesanan(currentPage);
+                } else {
+                    showAjaxAlert('danger', res.message);
+                }
+            },
+            error: function() {
+                showAjaxAlert('danger', 'Terjadi kesalahan jaringan saat memperbarui status.');
+            }
+        });
+    }
+
+    // Delegated Event: Hapus Pesanan AJAX (🗑️)
+    $(document).on('click', '.btn-ajax-delete', function() {
+        const id = $(this).data('id');
+        const nama = $(this).data('nama');
+
+        if (!confirm(`Yakin ingin menghapus pesanan #${id} atas nama "${nama}"?`)) return;
+
+        $.ajax({
+            url: 'api/update_status.php',
+            type: 'POST',
+            dataType: 'json',
+            data: { aksi: 'hapus', id: id },
+            success: function(res) {
+                if (res.success) {
+                    showAjaxAlert('success', res.message);
+                    fetchPesanan(currentPage);
+                } else {
+                    showAjaxAlert('danger', res.message);
+                }
+            },
+            error: function() {
+                showAjaxAlert('danger', 'Gagal menghapus pesanan.');
+            }
+        });
+    });
+});
 </script>
 </body>
 </html>
